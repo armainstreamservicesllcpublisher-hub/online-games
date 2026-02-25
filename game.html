@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Dodge The Blocks</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: #111;
+      color: #fff;
+      font-family: Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      height: 100vh;
+    }
+    h1 {
+      margin: 10px 0;
+      font-size: 24px;
+      text-align: center;
+    }
+    #info {
+      margin-bottom: 10px;
+      text-align: center;
+      font-size: 14px;
+      color: #ccc;
+    }
+    #gameContainer {
+      position: relative;
+    }
+    canvas {
+      background: #222;
+      border: 2px solid #555;
+      display: block;
+    }
+    #overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.7);
+      color: #fff;
+      font-size: 20px;
+      flex-direction: column;
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    #overlay.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    #overlay button {
+      margin-top: 10px;
+      padding: 8px 16px;
+      border: none;
+      background: #28a745;
+      color: #fff;
+      cursor: pointer;
+      font-size: 16px;
+      border-radius: 4px;
+    }
+    #overlay button:hover {
+      background: #218838;
+    }
+  </style>
+</head>
+<body>
+  <h1>Dodge The Blocks</h1>
+  <div id="info">
+    Use <b>Left</b> and <b>Right</b> arrow keys (or A/D) to move.<br />
+    Survive as long as you can!
+  </div>
+
+  <div id="gameContainer">
+    <canvas id="game" width="400" height="600"></canvas>
+    <div id="overlay">
+      <div id="message"></div>
+      <button id="restartBtn">Play Again</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const overlay = document.getElementById("overlay");
+    const messageEl = document.getElementById("message");
+    const restartBtn = document.getElementById("restartBtn");
+
+    const width = canvas.width;
+    const height = canvas.height;
+
+    const player = {
+      x: width / 2 - 20,
+      y: height - 60,
+      w: 40,
+      h: 40,
+      speed: 5,
+      vx: 0
+    };
+
+    let enemies = [];
+    let lastSpawn = 0;
+    let spawnInterval = 900; // ms
+    let running = true;
+    let lastTime = 0;
+    let score = 0;
+    let startTime = null;
+
+    const keys = {
+      left: false,
+      right: false
+    };
+
+    function resetGame() {
+      player.x = width / 2 - 20;
+      player.vx = 0;
+      enemies = [];
+      lastSpawn = 0;
+      spawnInterval = 900;
+      running = true;
+      lastTime = 0;
+      score = 0;
+      startTime = null;
+      overlay.classList.remove("visible");
+      requestAnimationFrame(loop);
+    }
+
+    function spawnEnemy() {
+      const enemyWidth = 40;
+      const x = Math.random() * (width - enemyWidth);
+      const speed = 2 + Math.random() * 3;
+      enemies.push({
+        x,
+        y: -40,
+        w: enemyWidth,
+        h: 40,
+        vy: speed
+      });
+    }
+
+    function update(dt) {
+      // Update player velocity based on keys
+      if (keys.left && !keys.right) {
+        player.vx = -player.speed;
+      } else if (keys.right && !keys.left) {
+        player.vx = player.speed;
+      } else {
+        player.vx = 0;
+      }
+
+      // Move player
+      player.x += player.vx;
+      if (player.x < 0) player.x = 0;
+      if (player.x + player.w > width) player.x = width - player.w;
+
+      // Spawn enemies
+      lastSpawn += dt;
+      if (lastSpawn > spawnInterval) {
+        spawnEnemy();
+        lastSpawn = 0;
+        // Gradually increase difficulty
+        if (spawnInterval > 400) {
+          spawnInterval -= 10;
+        }
+      }
+
+      // Move enemies
+      enemies.forEach(e => {
+        e.y += e.vy;
+      });
+
+      // Remove off-screen enemies
+      enemies = enemies.filter(e => e.y < height + 50);
+
+      // Collision detection
+      for (let e of enemies) {
+        if (
+          e.x < player.x + player.w &&
+          e.x + e.w > player.x &&
+          e.y < player.y + player.h &&
+          e.y + e.h > player.y
+        ) {
+          gameOver();
+          break;
+        }
+      }
+
+      // Update score (time survived)
+      if (startTime !== null) {
+        score = ((performance.now() - startTime) / 1000).toFixed(1);
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, width, height);
+
+      // Background
+      ctx.fillStyle = "#111";
+      ctx.fillRect(0, 0, width, height);
+
+      // Player
+      ctx.fillStyle = "#4caf50";
+      ctx.fillRect(player.x, player.y, player.w, player.h);
+
+      // Enemies
+      ctx.fillStyle = "#e53935";
+      enemies.forEach(e => {
+        ctx.fillRect(e.x, e.y, e.w, e.h);
+      });
+
+      // Score
+      ctx.fillStyle = "#fff";
+      ctx.font = "16px Arial";
+      ctx.fillText("Time: " + score + "s", 10, 20);
+    }
+
+    function loop(timestamp) {
+      if (!running) return;
+
+      if (!startTime) startTime = timestamp;
+      if (!lastTime) lastTime = timestamp;
+      const dt = timestamp - lastTime;
+      lastTime = timestamp;
+
+      update(dt);
+      draw();
+
+      requestAnimationFrame(loop);
+    }
+
+    function gameOver() {
+      running = false;
+      messageEl.textContent = "Game Over! You survived " + score + " seconds.";
+      overlay.classList.add("visible");
+    }
+
+    // Input handling
+    window.addEventListener("keydown", e => {
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+        keys.left = true;
+      }
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+        keys.right = true;
+      }
+    });
+
+    window.addEventListener("keyup", e => {
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+        keys.left = false;
+      }
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+        keys.right = false;
+      }
+    });
+
+    restartBtn.addEventListener("click", resetGame);
+
+    // Start the game loop
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
