@@ -587,7 +587,141 @@
     });
 
     // Initial render
-    renderGames();
+    renderGames(); <div id="dash-game">
+  <div id="dash-ground"></div>
+  <div id="dash-player"></div>
+  <div id="dash-msg">Press SPACE to start</div>
+</div>
+<style>
+  #dash-game {
+    width: 900px;
+    height: 300px;
+    background: #222;
+    position: relative;
+    overflow: hidden;
+    border: 2px solid #555;
+    margin: 20px auto;
+  }
+  #dash-player {
+    width: 30px;
+    height: 30px;
+    background: #00e5ff;
+    position: absolute;
+    left: 80px;
+    bottom: 50px;
+  }
+  #dash-ground {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: 50px;
+    background: #333;
+  }
+  .dash-obstacle {
+    width: 30px;
+    background: #ff1744;
+    position: absolute;
+    bottom: 50px;
+  }
+  #dash-msg {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: white;
+    font-size: 22px;
+    text-align: center;
+  }
+</style>
+<script>
+const game = document.getElementById("dash-game");
+const player = document.getElementById("dash-player");
+const msg = document.getElementById("dash-msg");
+
+let running = false;
+let velocityY = 0;
+let gravity = -0.6;
+let jumpPower = 12;
+let groundY = 50;
+let obstacles = [];
+let speed = 6;
+
+// HARD LEVEL
+const level = [
+  { x: 400, height: 60, type:"spike" },
+  { x: 600, height: 90, type:"tall" },
+  { x: 750, height: 60, type:"spike" },
+  { x: 900, height: 60, type:"double" },
+  { x: 1100, height: 120, type:"wall" },
+  { x: 1300, height: 60, type:"spike", speedBoost: 1 },
+  { x: 1500, height: 60, type:"spike" },
+  { x: 1650, height: 60, type:"spike" },
+  { x: 1800, height: 150, type:"wall" },
+  { x: 2000, height: 60, type:"double" },
+];
+
+function spawnObstacle(data) {
+  const o = document.createElement("div");
+  o.classList.add("dash-obstacle");
+  o.style.height = data.height + "px";
+  o.style.left = data.x + "px";
+
+  if (data.type === "double") o.style.width = "60px";
+  if (data.type === "wall") o.style.width = "40px";
+
+  game.appendChild(o);
+  obstacles.push({ el:o, data });
+}
+
+function startGame() {
+  running = true;
+  msg.style.display = "none";
+  level.forEach(spawnObstacle);
+}
+
+function jump() {
+  if (!running) startGame();
+  if (parseFloat(player.style.bottom) <= groundY + 1) {
+    velocityY = jumpPower;
+  }
+}
+
+document.addEventListener("keydown", e => {
+  if (e.code === "Space") jump();
+});
+
+function rect(el) { return el.getBoundingClientRect(); }
+
+function collide(a, b) {
+  const r1 = rect(a), r2 = rect(b);
+  return !(r1.right < r2.left || r1.left > r2.right || r1.bottom < r2.top || r1.top > r2.bottom);
+}
+
+function loop() {
+  if (running) {
+    velocityY += gravity;
+    let newBottom = parseFloat(player.style.bottom) + velocityY;
+    if (newBottom <= groundY) newBottom = groundY;
+    player.style.bottom = newBottom + "px";
+
+    obstacles.forEach(o => {
+      let x = parseFloat(o.el.style.left) - speed;
+      o.el.style.left = x + "px";
+
+      if (o.data.speedBoost) speed += 0.01;
+
+      if (collide(player, o.el)) {
+        running = false;
+        msg.innerHTML = "Game Over<br>Press SPACE to restart";
+        msg.style.display = "block";
+      }
+    });
+  }
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+
   </script>
 </body>
 </html>
